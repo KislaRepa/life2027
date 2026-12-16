@@ -49,6 +49,37 @@ function habitsCard(e){
   </div>`;
 }
 
+/* food log: list of what I ate; daily calories = sum of the list */
+const fdd = {name: '', kcal: ''};   // add-food draft
+const foodKey = s => s.trim().toLowerCase();
+function knownFoods(){   // last used kcal for every food name ever logged
+  const m = {};
+  Object.keys(S.days).sort().forEach(k => (S.days[k].foods || []).forEach(f => { m[foodKey(f.name)] = {name: f.name, kcal: f.kcal}; }));
+  return m;
+}
+function foodCard(e){
+  const foods = e.foods || [], known = Object.values(knownFoods());
+  return `<div class="card"><h2>Food</h2>${chips('food', FOOD, e.food)}
+    <div class="lbl">What I ate</div>
+    ${foods.map(f => `<div class="list-row" style="padding:8px 0"><span>${esc(f.name)}</span>
+      <span class="row" style="gap:2px;white-space:nowrap">${f.kcal ?? '–'} kcal<button class="x" data-act="foodDel" data-id="${f.id}" aria-label="Remove">×</button></span></div>`).join('')}
+    <form data-form="foodAdd" class="form-row" style="${foods.length ? '' : 'margin-top:0'}">
+      <input id="foodName" list="foodlist" data-inp="foodName" value="${esc(fdd.name)}" placeholder="e.g. Oatmeal" autocomplete="off" style="flex:2">
+      <input id="foodKcal" type="number" inputmode="numeric" min="0" data-inp="foodKcal" value="${esc(fdd.kcal)}" placeholder="kcal" style="flex:1">
+      <button class="btn">Add</button>
+    </form>
+    <datalist id="foodlist">${known.map(f => `<option value="${esc(f.name)}">`).join('')}</datalist>
+    ${foods.length
+      ? `<div class="row between" style="margin-top:12px"><span class="lbl" style="margin:0">Total calories</span><b style="font-size:20px">${e.kcal ?? 0} kcal</b></div>`
+      : `<div class="lbl">Calories (or type the day's total here)</div>
+         <input type="number" inputmode="numeric" min="0" data-inp="day" data-f="kcal" value="${e.kcal ?? ''}" placeholder="e.g. 2200">`}
+  </div>`;
+}
+function setFoods(list){
+  setF('foods', list.length ? list : null);
+  setF('kcal', list.length ? list.reduce((a,f) => a + (f.kcal || 0), 0) : null);
+}
+
 VIEWS.today = {label: 'Today', icon: '✓', render(){
   const d = parse(cur), e = S.days[cur] || {}, isT = cur === todayK();
   const wk = [...Array(7)].map((_,i) => key(addDays(monday(d), i))).filter(k => isWorkout(S.days[k])).length;
@@ -64,9 +95,7 @@ VIEWS.today = {label: 'Today', icon: '✓', render(){
   <div class="card"><h2>Training</h2>${chips('train', TRAIN, e.train)}
     ${isWorkout(e) ? `<div class="lbl">Minutes</div><input type="number" inputmode="numeric" min="0" data-inp="day" data-f="trainMin" value="${e.trainMin ?? ''}" placeholder="e.g. 45">` : ''}</div>
 
-  <div class="card"><h2>Food</h2>${chips('food', FOOD, e.food)}
-    <div class="lbl">Calories (optional)</div>
-    <input type="number" inputmode="numeric" min="0" data-inp="day" data-f="kcal" value="${e.kcal ?? ''}" placeholder="e.g. 2200"></div>
+  ${foodCard(e)}
 
   <div class="card"><h2>How I felt</h2>
     <div class="lbl">Energy</div>${scale('energy', e.energy)}
@@ -94,6 +123,19 @@ ACT.step = el => {
 ACT.dayNav = el => { const n = key(addDays(parse(cur), +el.dataset.d)); if (n <= todayK()) cur = n; };
 ACT.dayToday = () => { cur = todayK(); };
 INP.day = el => setF(el.dataset.f, el.type === 'number' ? num(el.value) : el.value.trim());
+
+INP.foodName = el => {   // known food → fill in its calories
+  fdd.name = el.value;
+  const k = knownFoods()[foodKey(el.value)];
+  if (k && k.kcal != null){ fdd.kcal = k.kcal; document.getElementById('foodKcal').value = k.kcal; }
+};
+INP.foodKcal = el => { fdd.kcal = el.value; };
+FORM.foodAdd = () => {
+  const name = fdd.name.trim(); if (!name) return false;
+  setFoods([...(S.days[cur]?.foods || []), {id: uid(), name, kcal: num(fdd.kcal)}]);
+  fdd.name = ''; fdd.kcal = ''; refocus = '#foodName';
+};
+ACT.foodDel = el => { setFoods((S.days[cur]?.foods || []).filter(f => f.id !== el.dataset.id)); };
 
 ACT.habit = el => {
   const h = {...(S.days[cur]?.habits || {})}, id = el.dataset.id;
