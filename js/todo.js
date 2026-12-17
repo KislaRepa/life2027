@@ -22,9 +22,13 @@ function todoItem(t){
 
 VIEWS.todo = {label: 'To-do', icon: '☑', render(){
   const tk = todayK(), open = S.todos.filter(t => !t.done), done = S.todos.filter(t => t.done);
+  const owed = S.puff.filter(p => !p.paid);
   const seg = `<div class="seg">
     <button class="chip${todoView === 'open' ? ' on' : ''}" data-act="todoView" data-v="open">Open · ${open.length}</button>
-    <button class="chip${todoView === 'done' ? ' on' : ''}" data-act="todoView" data-v="done">History · ${done.length}</button></div>`;
+    <button class="chip${todoView === 'done' ? ' on' : ''}" data-act="todoView" data-v="done">History · ${done.length}</button>
+    <button class="chip${todoView === 'puff' ? ' on' : ''}" data-act="todoView" data-v="puff">Puff · ${owed.length}</button></div>`;
+
+  if (todoView === 'puff') return `<h1 class="title">To-do</h1>${seg}${puffView()}`;
 
   if (todoView === 'done'){
     const byDay = {}; done.forEach(t => (byDay[t.done] ??= []).push(t));
@@ -74,4 +78,51 @@ ACT.todoDel = el => {
   S.todos = S.todos.filter(t => t.id !== el.dataset.id); editTodo = null; save();
 };
 INP.todoText = el => { const t = S.todos.find(x => x.id === el.dataset.id); if (t && el.value.trim()){ t.text = el.value.trim(); save(); } };
+/* ---------- PUFF: amounts I still have to pay ---------- */
+const sumAmt = list => list.reduce((a,p) => a + (p.amt || 0), 0);
+function puffItem(p){
+  const late = p.due && p.due < todayK();
+  return `<div class="todo">
+      <button class="tick" data-act="puffTick" data-id="${p.id}" aria-label="Mark paid"></button>
+      <div class="todo-body" data-act="puffEdit" data-id="${p.id}"><div>${esc(p.text)}</div>
+        <small class="${late ? 'red' : ''}">${p.due ? `pay by ${dueLabel(p.due)}` : `since ${fmtD(p.created)}`}</small></div>
+      <b style="white-space:nowrap">${money(p.amt || 0)}</b>
+    </div>
+    ${editTodo === p.id ? `<div class="todo-edit">
+      <div class="form-row" style="margin-top:0"><input data-inp="puffF" data-f="text" data-id="${p.id}" value="${esc(p.text)}" style="flex:2">
+        <input type="number" inputmode="decimal" step="0.01" min="0" data-inp="puffF" data-f="amt" data-id="${p.id}" value="${p.amt ?? ''}" style="flex:1"></div>
+      <div class="form-row"><input type="date" data-chg="puffDue" data-id="${p.id}" value="${p.due || ''}"><button class="btn sec" data-act="puffDel" data-id="${p.id}">Delete</button></div>
+    </div>` : ''}`;
+}
+function puffView(){
+  const owed = S.puff.filter(p => !p.paid).sort((a,b) => (a.due || '9999').localeCompare(b.due || '9999') || a.created.localeCompare(b.created));
+  const paid = S.puff.filter(p => p.paid).sort((a,b) => b.paid.localeCompare(a.paid));
+  return `<div class="card"><div class="row between"><span class="lbl" style="margin:0">Still to pay</span>
+      <b style="font-size:22px" class="${owed.length ? 'red' : 'pos'}">${money(sumAmt(owed))}</b></div></div>
+  <form class="card" data-form="puffAdd">
+    <div class="form-row" style="margin:0">
+      <input id="puffNew" name="text" placeholder="What / to whom…" autocomplete="off" style="flex:2">
+      <input name="amt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="€" style="flex:1"></div>
+    <div class="form-row"><input type="date" name="due" aria-label="Pay by" style="flex:1"><span class="hint" style="margin:0">pay by (optional)</span><button class="btn">Add</button></div>
+  </form>
+  ${owed.length ? `<div class="card"><h2>Unpaid · ${owed.length}</h2>${owed.map(puffItem).join('')}</div>
+    <div class="hint center">Tick when paid · tap to edit.</div>`
+    : '<div class="hint center">Nothing owed. 🎉</div>'}
+  ${paid.length ? `<div class="card"><h2>Paid · ${money(sumAmt(paid))}</h2>
+    ${paid.map(p => `<div class="todo"><button class="tick on" data-act="puffTick" data-id="${p.id}" aria-label="Undo"></button>
+      <div class="todo-body"><div class="done-txt">${esc(p.text)}</div><small>paid ${fmtD(p.paid)}</small></div>
+      <span style="white-space:nowrap;color:var(--mut)">${money(p.amt || 0)}</span></div>`).join('')}</div>` : ''}`;
+}
+FORM.puffAdd = f => {
+  const text = f.elements.text.value.trim(); if (!text) return false;
+  S.puff.push({id: uid(), text, amt: num(f.elements.amt.value), due: f.elements.due.value || null, created: todayK()});
+  refocus = '#puffNew';
+};
+const puffGet = el => S.puff.find(x => x.id === el.dataset.id);
+ACT.puffTick = el => { const p = puffGet(el); if (!p) return false; if (p.paid) delete p.paid; else p.paid = todayK(); editTodo = null; save(); };
+ACT.puffEdit = el => { editTodo = editTodo === el.dataset.id ? null : el.dataset.id; };
+ACT.puffDel = el => { if (!confirm('Delete this item?')) return false; S.puff = S.puff.filter(p => p.id !== el.dataset.id); editTodo = null; save(); };
+INP.puffF = el => { const p = puffGet(el); if (!p) return; if (el.dataset.f === 'amt') p.amt = num(el.value); else if (el.value.trim()) p.text = el.value.trim(); save(); };
+CHG.puffDue = el => { const p = puffGet(el); if (p){ p.due = el.value || null; save(); } };
+
 CHG.todoDue = el => { const t = S.todos.find(x => x.id === el.dataset.id); if (t){ t.due = el.value || null; save(); } };

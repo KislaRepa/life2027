@@ -73,8 +73,26 @@ function foodCard(e){
       ? `<div class="row between" style="margin-top:12px"><span class="lbl" style="margin:0">Total calories</span><b style="font-size:20px">${e.kcal ?? 0} kcal</b></div>`
       : `<div class="lbl">Calories (or type the day's total here)</div>
          <input type="number" inputmode="numeric" min="0" data-inp="day" data-f="kcal" value="${e.kcal ?? ''}" placeholder="e.g. 2200">`}
+    <div id="kcalGoal">${goalBox(e.kcal)}</div>
   </div>`;
 }
+/* daily calorie goal (one setting for all days, editable) */
+let goalEdit = false;
+function goalBox(kcal){
+  const g = S.kcalGoal;
+  if (goalEdit || !g) return `<div class="lbl">Daily calorie goal</div>
+    <form data-form="goalSet" class="form-row" style="margin-top:0">
+      <input id="goalInp" type="number" inputmode="numeric" min="0" data-chg="kcalGoal" value="${g ?? ''}" placeholder="e.g. 2400" style="flex:1">
+      <button class="btn">${g ? 'Done' : 'Set'}</button></form>`;
+  const k = kcal || 0, left = g - k, pct = Math.min(100, k / g * 100);
+  return `<div class="row between" style="margin-top:12px">
+      <span class="lbl" style="margin:0">Goal ${g} kcal · <button class="link" data-act="goalEdit">Edit</button></span>
+      <b class="${left < 0 ? 'red' : 'pos'}">${left < 0 ? `${-left} over` : `${left} left`}</b></div>
+    <div class="hbar"><i style="width:${pct}%;${left < 0 ? 'background:var(--red)' : ''}"></i></div>`;
+}
+CHG.kcalGoal = el => { S.kcalGoal = num(el.value) || null; save(); return false; };   // keep typed value even without "Set"
+FORM.goalSet = () => { S.kcalGoal = num(document.getElementById('goalInp').value) || null; goalEdit = false; };
+ACT.goalEdit = () => { goalEdit = true; refocus = '#goalInp'; };
 function setFoods(list){
   setF('foods', list.length ? list : null);
   setF('kcal', list.length ? list.reduce((a,f) => a + (f.kcal || 0), 0) : null);
@@ -122,7 +140,10 @@ ACT.step = el => {
 };
 ACT.dayNav = el => { const n = key(addDays(parse(cur), +el.dataset.d)); if (n <= todayK()) cur = n; };
 ACT.dayToday = () => { cur = todayK(); };
-INP.day = el => setF(el.dataset.f, el.type === 'number' ? num(el.value) : el.value.trim());
+INP.day = el => {
+  setF(el.dataset.f, el.type === 'number' ? num(el.value) : el.value.trim());
+  if (el.dataset.f === 'kcal' && !goalEdit && S.kcalGoal) document.getElementById('kcalGoal').innerHTML = goalBox(S.days[cur]?.kcal);
+};
 
 INP.foodName = el => {   // known food → fill in its calories
   fdd.name = el.value;

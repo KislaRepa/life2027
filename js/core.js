@@ -8,6 +8,7 @@ const DEF = () => ({
     {id: 'h3', name: 'No phone after 22:00'}
   ],
   todos: [],
+  puff: [],   // unpaid amounts: {id, text, amt, due, created, paid}
   fin: {tx: [], cats: ['Rent', 'Food', 'Fun', 'Necessities', 'Travel', 'Sport', 'Transport', 'Bills', 'Health', 'Other']},
   gym: {days: {}, weight: {}},
   events: [],

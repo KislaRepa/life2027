@@ -1,6 +1,6 @@
-// Offline support: network first (so updates show up), cache as fallback.
+﻿// Offline support: network first (so updates show up), cache as fallback.
 // When you add a new file, add it to FILES and bump the version.
-const CACHE = 'life2027-v4';
+const CACHE = 'life2027-v6';
 const FILES = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png',
   './js/core.js', './js/today.js', './js/year.js', './js/stats.js', './js/goals.js', './js/todo.js',
   './js/finance.js', './js/gym.js', './js/more.js', './js/main.js'];
